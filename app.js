@@ -291,10 +291,10 @@ function renderClose(day = today()) {
       button('Clock all out', () => {
         if (!allTime.value || !here.length) return;
         const t = at(day, allTime.value);
-        const late = here.filter(id => t <= new Date(openIn(id, day).time));
+        const late = here.filter(id => t < new Date(openIn(id, day).time).setSeconds(0, 0));
         if (late.length) return alertBar(`That time is before these arrivals: ${late.map(id => fullName(db.students[id])).join(', ')}`);
         alertBar('');
-        here.forEach(id => addEvent(id, null, 'out', 'closeout', t)); renderClose(day);
+        here.forEach(id => addEvent(id, null, 'out', 'closeout', new Date(Math.max(t, Date.parse(openIn(id, day).time) + 1000)))); renderClose(day);
       })),
     el('table', {}, el('tr', {}, ...['Student', 'Status', 'Times', ''].map(h => el('th', {}, h))), ...rows),
     el('div', { class: 'row' }, 'Someone missing?', addSel, button('Add arrival', () => {
