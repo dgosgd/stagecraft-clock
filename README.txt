@@ -1,4 +1,4 @@
-Stagecraft Clock v00.02
+Stagecraft Clock v00.03
 
 INSTALL
 1. Unzip into a folder that will stay put (the extension runs from it).
