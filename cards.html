@@ -6,7 +6,7 @@
   <h2>Print cards <small id="ver"></small></h2>
   <p id="status"></p>
   <div class="row">
-    <label>How many new cards <input id="count" type="number" min="1" max="100" value="5"></label>
+    <label>How many new cards <input id="count" type="number" min="1" max="100" value="4"></label>
     <button id="print" class="primary">Print these</button>
     <button id="markNow">Mark these as printed</button>
   </div>
@@ -21,7 +21,7 @@
     <label>Start at <input id="start" type="number" min="1" placeholder="next unprinted"></label>
     <label><input id="skip" type="checkbox" checked> Skip cards already printed</label>
   </details>
-  <p class="hint">In the print window choose 3x5 paper and 100% scale. Cards that are registered count as printed.</p>
+  <p class="hint">Four cards per sheet. Print on letter paper at 100% scale with margins set to None, then cut each sheet in half both ways. Cards that are registered count as printed.</p>
 </div>
 <div id="cards"></div>
 <script src="lib/qrcode.js"></script>

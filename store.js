@@ -26,11 +26,16 @@ function save() {
   const copy = JSON.parse(JSON.stringify(db));
   saveChain = saveChain.catch(() => {}).then(() => writeStore(KEY, copy));
   saveChain.catch(() => alertBar('SAVE FAILED. Do not close this tab. Download a backup.'));
+  if (typeof drawHome === 'function') drawHome();
   return saveChain;
 }
 
+// Developer testing: pretend it is another day. Lasts only as long as the tab.
+let testDays = typeof sessionStorage !== 'undefined' ? +sessionStorage.getItem('testDays') || 0 : 0;
+const now = () => { const d = new Date(); d.setDate(d.getDate() + testDays); return d; };
+
 const dayOf = d => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
-const today = () => dayOf(Date.now());
+const today = () => dayOf(now());
 const fmtTime = t => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 const fullName = s => `${s.preferred || s.first} ${s.last}`;
 
@@ -43,9 +48,10 @@ function openIn(studentId, day) {
   const last = dayEvents(day, studentId).at(-1);
   return last && last.type === 'in' ? last : null;
 }
-function addEvent(studentId, cardId, type, source, time = new Date()) {
+function addEvent(studentId, cardId, type, source, time = now()) {
   const e = { rowId: crypto.randomUUID(), machineId: db.machineId, studentId, cardId, name: fullName(db.students[studentId]),
     type, time: new Date(time).toISOString(), source, voided: false, editedAt: null };
+  if (testDays) e.test = true;
   db.events.push(e);
   delete db.closedDays[dayOf(e.time)];
   save();

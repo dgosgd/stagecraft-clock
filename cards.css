@@ -1,5 +1,5 @@
 [hidden] { display: none !important; }
-@page { size: 5in 3in; margin: 0; }
+@page { size: letter portrait; margin: 0; }
 body { margin: 0; font-family: system-ui, sans-serif; }
 #controls { padding: 16px; max-width: 760px; }
 h2 { margin: 0 0 6px; } h2 small { font-size: 12px; font-weight: 400; color: #777; }
@@ -8,9 +8,12 @@ button, input { font: inherit; padding: 6px 12px; }
 button.primary { background: #2f6fd6; color: #fff; border: 1px solid #2f6fd6; border-radius: 6px; }
 .warn { color: #b45309; font-weight: 600; } .hint { color: #666; font-size: 14px; }
 details { margin: 8px 0; } details label { display: block; margin: 6px 0; }
-.card { position: relative; width: 5in; height: 3in; padding: .25in; box-sizing: border-box; display: flex; gap: .25in; align-items: center; border: 1px dashed #bbb; margin: 8px; overflow: hidden; break-after: page; }
-.card svg { width: 2in; height: 2in; flex: none; }
-.lines { flex: 1; font-size: 11pt; }
-.lines div { border-bottom: 1px solid #000; height: .55in; display: flex; align-items: flex-end; }
+.sheet { width: 8.5in; height: 10.98in; display: grid; grid-template-columns: repeat(2, 4.25in); grid-template-rows: repeat(2, 5.49in); background: #fff; margin: 12px; box-shadow: 0 0 0 1px #ccc; overflow: hidden; }
+.card { position: relative; width: 4.25in; height: 5.49in; padding: .4in; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; overflow: hidden; }
+.card svg { width: 3.2in; height: 3.2in; flex: none; margin-top: auto; }
+.card p { margin: .1in 0 0; font-size: 11pt; }
+.lines { width: 100%; font-size: 11pt; }
+.lines div { border-bottom: 1px solid #000; height: .5in; display: flex; align-items: flex-end; }
 .badge { position: absolute; top: 6px; right: 8px; background: #fde68a; color: #92400e; font-size: 11px; padding: 2px 8px; border-radius: 10px; }
-@media print { .noprint { display: none !important; } .card { border: 0; margin: 0; } }
+@media screen { .sheet { zoom: .6; } }
+@media print { .noprint { display: none !important; } .sheet { margin: 0; box-shadow: none; break-after: page; } .sheet:last-child { break-after: auto; } }

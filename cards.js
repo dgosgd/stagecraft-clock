@@ -29,10 +29,12 @@ function draw() {
   const dup = current.filter(used).length;
   $('warn').textContent = dup ? `${dup} of these were already printed or registered. Two cards with the same number count as the same card.` : '';
   let html = '';
-  for (const n of current) {
+  for (const [i, n] of current.entries()) {
+    if (i % 4 === 0) html += '<div class="sheet">';
     const id = label(n), qr = qrcode(0, 'Q'); qr.addData(id); qr.make();
-    html += `<div class="card">${used(n) ? '<span class="badge noprint">printed before</span>' : ''}${qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true })}
-      <div class="lines"><div>First / preferred</div><div>Last</div><p>${id}</p></div></div>`;
+    html += `<div class="card">${used(n) ? '<span class="badge noprint">printed before</span>' : ''}<div class="lines"><div>First / preferred</div><div>Last</div></div>
+      ${qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true })}<p>${id}</p></div>`;
+    if (i % 4 === 3 || i === current.length - 1) html += '</div>';
   }
   $('cards').innerHTML = html;
 }

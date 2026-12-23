@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-const RESULT_SECONDS = 10, QUICK_MINUTES = 15, CARD = /^SC-\d{6}$/;
+const RESULT_SECONDS = 10, QUICK_MINUTES = 15, QUICK_SECONDS = 20, CARD = /^SC-\d{6}$/;
 // The decoder can miss a clear code at one size and read it at another, so sizes rotate.
 const SCALES = [1, 0.75, 0.55];
 const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -29,6 +29,7 @@ function updateBanner() {
 async function startCamera() {
   if (stream || starting) return;
   starting = true;
+  $('check').hidden = true;
   $('idle').textContent = 'Starting camera…';
   try {
     const s = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } } });
@@ -78,7 +79,7 @@ function handleCode(cardId) {
   if (!card) return notRegisteredDialog(cardId);
   if (!card.active) return oldCardDialog(cardId);
   const open = openIn(card.studentId, today());
-  const mins = open ? (Date.now() - new Date(open.time)) / 60000 : null;
+  const mins = open ? (now() - new Date(open.time)) / 60000 : null;
   if (open && mins < QUICK_MINUTES) return quickWarning(cardId, card.studentId, open);
   record(card.studentId, cardId, open ? 'out' : 'in');
 }
@@ -90,14 +91,16 @@ function record(studentId, cardId, type) {
 const remember = e => { recent = [e.rowId, ...recent.filter(id => id !== e.rowId)].slice(0, 8); };
 function select(e) { selected = e.rowId; cancelHits = 0; showResult(e); }
 
-const CHECK_COLORS = { in: '#16a34a', out: '#2563eb', reg: '#7c3aed' };
-function showCheck(type, label, name) {
+const CHECK_COLORS = { in: '#16a34a', out: '#2563eb', reg: '#d97706' };
+const TICK = '<polyline points="26,52 44,70 76,32" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>';
+const BANG = '<path d="M50 24V58M50 74V75" stroke="#fff" stroke-width="12" stroke-linecap="round"/>';
+function showCheck(type, label, name, note, ms = 2500) {
   clearTimeout(checkTimer);
   const box = $('check');
-  box.innerHTML = `<svg viewBox="0 0 100 100" class="tick"><circle cx="50" cy="50" r="46" fill="${CHECK_COLORS[type]}"/><polyline points="26,52 44,70 76,32" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-  box.append(el('div', { class: 'cname' }, name), el('div', { class: 'clabel' }, label));
+  box.innerHTML = `<svg viewBox="0 0 100 100" class="tick"><circle cx="50" cy="50" r="46" fill="${CHECK_COLORS[type]}"/>${type === 'reg' ? BANG : TICK}</svg>`;
+  box.append(el('div', { class: 'cname' }, name), el('div', { class: 'clabel' }, label), note ? el('div', { class: 'cnote' }, note) : '');
   box.hidden = false;
-  checkTimer = setTimeout(() => { box.hidden = true; }, 2500);
+  checkTimer = setTimeout(() => { box.hidden = true; }, ms);
 }
 function showResult(e) {
   clearTimeout(resultTimer);
@@ -141,24 +144,44 @@ function undoCancel(e) {
   remember(e); select(e);
 }
 function quickWarning(cardId, studentId, open) {
+  const name = fullName(db.students[studentId]);
   const out = () => { closeDialog(); record(studentId, cardId, 'out'); };
-  const stay = () => closeDialog();
+  const stay = () => {
+    closeDialog();
+    showMessage([name, `Still clocked IN since ${fmtTime(open.time)}. Nothing changed.`], 'in');
+    showCheck('in', 'Still clocked in', name);
+  };
+  let left = QUICK_SECONDS;
+  const count = el('p', { class: 'countdown' });
+  const words = () => { count.textContent = `If you do nothing, you STAY clocked in (${left}).`; };
+  words();
   openDialog(
-    el('h2', {}, fullName(db.students[studentId])),
+    el('h2', {}, name),
     el('p', {}, `You clocked in at ${fmtTime(open.time)}, less than ${QUICK_MINUTES} minutes ago. Clock out now?`),
     el('div', { class: 'row' },
       button('Clock out (Enter)', out, 'primary'),
-      button('Stay clocked in (Backspace)', stay),
-      button('Cancel my clock in', () => { closeDialog(); voidEvent(open); remember(open); select(open); })));
+      button('Stay clocked in (Backspace or Esc)', stay),
+      button('Cancel my clock in', () => { closeDialog(); voidEvent(open); remember(open); select(open); })),
+    count);
   quick = { out, stay };
-  autoClose(20000); // a walk-away must not block the line; doing nothing keeps them clocked in
+  // A walk-away must not block the line.
+  const token = dialogToken, timer = setInterval(() => {
+    if (token !== dialogToken) return clearInterval(timer);
+    if (--left > 0) return words();
+    clearInterval(timer); stay();
+  }, 1000);
 }
 
 // ---------- dialogs ----------
 function openDialog(...nodes) { quick = null; dialogToken++; $('dlg').replaceChildren(...nodes); if (!$('dlg').open) $('dlg').showModal(); }
 function closeDialog() { quick = null; dialogToken++; if ($('dlg').open) $('dlg').close(); $('dlg').replaceChildren(); }
 function autoClose(ms) { const t = dialogToken; setTimeout(() => { if (t === dialogToken && $('dlg').open) closeDialog(); }, ms); }
-$('dlg').addEventListener('close', () => { if (!$('dlg').open) { quick = null; $('dlg').replaceChildren(); } });
+$('dlg').addEventListener('cancel', ev => { if (quick) { ev.preventDefault(); quick.stay(); } });
+$('dlg').addEventListener('close', () => {
+  if ($('dlg').open) return;
+  const pending = quick; quick = null; $('dlg').replaceChildren();
+  pending?.stay();
+});
 
 function studentSelect() {
   const list = Object.values(db.students).sort((a, b) => a.last.localeCompare(b.last));
@@ -210,7 +233,7 @@ function registrationDialog(cardId, note) {
     form.querySelector('button.primary').disabled = true;
     const id = await newStudent({ first, last, preferred: f.preferred.value.trim(), gradYear: f.gradYear.value, usePreferred: f.usePreferred.checked });
     assignCard(cardId, id); closeDialog();
-    registered(db.students[id], `Card ${cardId} is registered. Scan it to clock in.`);
+    registered(db.students[id], `Card ${cardId} is registered. Scan it again to clock in.`);
   });
   let rereg = null;
   if (Object.keys(db.students).length) {
@@ -220,14 +243,14 @@ function registrationDialog(cardId, note) {
         if (!sel.value) return;
         const s = db.students[sel.value], had = activeCard(s.id);
         assignCard(cardId, s.id); closeDialog();
-        registered(s, `Card ${cardId} is now their card.${had && had !== cardId ? ` Their old card ${had} no longer works.` : ''} Scan it to clock in.`);
+        registered(s, `Card ${cardId} is now their card.${had && had !== cardId ? ` Their old card ${had} no longer works.` : ''} Scan it again to clock in.`);
       })));
   }
   openDialog(el('h2', {}, `Register card ${cardId}`), note ? el('p', {}, note) : null, form, rereg);
 }
 function registered(student, text) {
-  showMessage([fullName(student), text], 'reg');
-  showCheck('reg', 'Registered', fullName(student));
+  showMessage([fullName(student), 'NOT clocked in yet', text], 'warn');
+  showCheck('reg', 'NOT clocked in yet', fullName(student), 'Registered. Scan your card again to clock in.', 6000);
 }
 
 // ---------- close out ----------
@@ -237,11 +260,11 @@ const at = (day, hhmm) => new Date(`${day}T${hhmm}:00`);
 function renderClose(day = today()) {
   const days = [...new Set([today(), ...db.events.map(e => dayOf(e.time))])].sort().reverse();
   const picker = el('select', { onchange: ev => renderClose(ev.target.value) },
-    ...days.map(d => el('option', { value: d }, `${d}${db.closedDays[d] ? ' (closed)' : ' (open)'}`)));
+    ...days.map(d => el('option', { value: d }, `${d}${db.closedDays[d] ? ' (closed)' : dayEvents(d).length ? ' (open)' : ' (no scans)'}`)));
   picker.value = day;
   const events = dayEvents(day), ids = [...new Set(events.map(e => e.studentId))];
   const here = ids.filter(id => openIn(id, day));
-  const allTime = el('input', { type: 'time', value: day === today() ? toLocalTime(Date.now()) : '' });
+  const allTime = el('input', { type: 'time', value: day === today() ? toLocalTime(now()) : '' });
 
   const rows = ids.map(id => {
     const name = fullName(db.students[id]);
@@ -263,7 +286,7 @@ function renderClose(day = today()) {
   const pairProblem = ids.some(id => events.filter(e => e.studentId === id).some((e, i) => e.type !== (i % 2 ? 'out' : 'in')));
   const addSel = studentSelect();
   $('closeView').replaceChildren(
-    el('div', { class: 'row' }, button('← Back to scanning', () => { registering = false; show('scan'); }, 'primary'), el('h2', {}, 'Close out'), picker),
+    el('div', { class: 'row' }, button('← Back to scanning', () => { registering = false; show('scan'); }, 'primary'), el('h2', {}, 'Close out'), picker, sessionChip(day)),
     el('div', { class: 'row' }, `${here.length} still here.`, 'Clock all of them out at', allTime,
       button('Clock all out', () => {
         if (!allTime.value || !here.length) return;
@@ -301,22 +324,65 @@ function download(name, text, type) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 function downloadCsv() {
-  const cols = ['rowId', 'machineId', 'studentId', 'cardId', 'name', 'type', 'date', 'localTime', 'time', 'source', 'voided', 'editedAt'];
+  const cols = ['rowId', 'machineId', 'studentId', 'cardId', 'name', 'type', 'date', 'localTime', 'time', 'source', 'voided', 'editedAt', 'test'];
   const cell = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return `"${s.replaceAll('"', '""')}"`; };
   const lines = db.events.map(e => cols.map(c => cell(c === 'date' ? dayOf(e.time) : c === 'localTime' ? toLocalTime(e.time) : e[c])).join(','));
   download(`stagecraft-events-${today()}.csv`, [cols.join(','), ...lines].join('\n'), 'text/csv');
 }
 
+// ---------- home screen: work sessions and who is in ----------
+const fmtDay = day => at(day, '12:00').toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+const openDays = () => [...new Set(db.events.filter(e => !e.voided).map(e => dayOf(e.time)))].filter(d => !db.closedDays[d]).sort();
+function sessionChip(day) {
+  const state = db.closedDays[day] ? 'closed' : !dayEvents(day).length ? 'none' : day === today() ? 'open' : 'stale';
+  const text = state === 'none' ? `No scans yet for ${fmtDay(day)}` : `Work session ${fmtDay(day)} ${state === 'closed' ? 'closed' : 'open'}`;
+  return el('button', { type: 'button', class: `chip ${state}`, onclick: ev => { ev.target.blur(); show('close', day); } }, text);
+}
+function drawHome() {
+  if (!db) return;
+  const days = [...new Set([...openDays(), today()])].sort();
+  $('sessions').replaceChildren(...days.map(sessionChip));
+  const here = [...new Set(dayEvents(today()).map(e => e.studentId))].map(id => openIn(id, today())).filter(Boolean)
+    .sort((a, b) => a.time.localeCompare(b.time));
+  $('hereHead').textContent = `Clocked in now (${here.length})`;
+  $('here').replaceChildren(...here.map(e => el('li', {}, el('span', {}, fullName(db.students[e.studentId])), el('span', {}, `since ${fmtTime(e.time)}`))));
+}
+
+// ---------- developer testing: click the version number 5 times ----------
+function drawTestBar() {
+  const bar = $('testBar');
+  bar.hidden = false;
+  const input = el('input', { type: 'date', value: today() });
+  input.addEventListener('change', () => {
+    if (!input.value) return;
+    const real = at(dayOf(Date.now()), '12:00');
+    setTestDays(Math.round((at(input.value, '12:00') - real) / 86400000));
+  });
+  bar.replaceChildren(el('strong', {}, testDays ? `TESTING: pretending it is ${fmtDay(today())}` : 'Testing: pretend date'), input,
+    button('Back to real date', () => { setTestDays(0); bar.hidden = true; }),
+    button('Remove all test scans', () => confirmDialog(`Remove ${db.events.filter(e => e.test).length} scans made under a pretend date?`, () => {
+      db.events = db.events.filter(e => !e.test);
+      for (const d of Object.keys(db.closedDays)) if (!dayEvents(d).length) delete db.closedDays[d];
+      recent = recent.filter(byId); clearResult(); save(); show('scan');
+    })));
+}
+function setTestDays(n) {
+  testDays = n; sessionStorage.setItem('testDays', n);
+  recent = []; clearResult(); drawTestBar(); show('scan');
+}
+let verClicks = 0, verTimer;
+$('ver').addEventListener('click', () => {
+  clearTimeout(verTimer); verTimer = setTimeout(() => { verClicks = 0; }, 2000);
+  if (++verClicks >= 5) { verClicks = 0; drawTestBar(); }
+});
+
 // ---------- views and keys ----------
-function show(view) {
+function show(view, day) {
   holding = false; stopCamera();
   $('scanView').hidden = view !== 'scan'; $('closeView').hidden = view !== 'close';
   alertBar('');
-  if (view === 'close') { registering = false; renderClose(); }
-  else {
-    const unclosed = [...new Set(db.events.filter(e => !e.voided).map(e => dayOf(e.time)))].filter(d => d < today() && !db.closedDays[d]);
-    if (unclosed.length) alertBar(`Not closed yet: ${unclosed.join(', ')}. Open Close out to finish.`);
-  }
+  if (view === 'close') { registering = false; renderClose(day); }
+  else drawHome();
   updateBanner();
 }
 function release() { if (holding) { holding = false; stopCamera(); } }
@@ -325,6 +391,7 @@ document.addEventListener('keydown', ev => {
   if (holding && ev.code === 'Space') ev.preventDefault(); // a focused button must not treat the hold as a click
   if (ev.repeat) return;
   if (quick) {
+    if (ev.key === 'Escape') { ev.preventDefault(); return quick.stay(); }
     if (ev.key === 'Enter') { ev.preventDefault(); quick.out(); }
     else if (ev.key === 'Backspace') { ev.preventDefault(); quick.stay(); }
     return;
@@ -343,4 +410,5 @@ $('navReg').onclick = ev => { ev.target.blur(); registering = true; show('scan')
 $('navClose').onclick = ev => { ev.target.blur(); show('close'); };
 $('regCancel').onclick = ev => { ev.target.blur(); registering = false; updateBanner(); };
 $('ver').textContent = VERSION;
-loadDb().then(() => show('scan'));
+setInterval(drawHome, 30000);
+loadDb().then(() => { if (testDays) drawTestBar(); show('scan'); });
