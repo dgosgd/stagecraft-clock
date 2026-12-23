@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Print cards</title><link rel="stylesheet" href="cards.css"></head>
+<body>
+<div id="controls" class="noprint">
+  <h2>Print cards <small id="ver"></small></h2>
+  <p id="status"></p>
+  <div class="row">
+    <label>How many new cards <input id="count" type="number" min="1" max="100" value="5"></label>
+    <button id="print" class="primary">Print these</button>
+    <button id="markNow">Mark these as printed</button>
+  </div>
+  <p id="range"></p>
+  <p id="warn" class="warn"></p>
+  <div id="confirm" class="row" hidden>
+    <span id="confirmText"></span>
+    <button id="yes" class="primary">Yes, mark as printed</button><button id="no">No</button>
+  </div>
+  <details>
+    <summary>Start at a specific number, or reprint</summary>
+    <label>Start at <input id="start" type="number" min="1" placeholder="next unprinted"></label>
+    <label><input id="skip" type="checkbox" checked> Skip cards already printed</label>
+  </details>
+  <p class="hint">In the print window choose 3x5 paper and 100% scale. Cards that are registered count as printed.</p>
+</div>
+<div id="cards"></div>
+<script src="lib/qrcode.js"></script>
+<script src="version.js"></script>
+<script src="store.js"></script>
+<script src="cards.js"></script>
+</body>
+</html>

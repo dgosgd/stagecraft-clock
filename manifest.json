@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "Stagecraft Clock",
+  "version": "0.2",
+  "version_name": "v00.02",
+  "description": "Clock students in and out of stagecraft with QR cards. Data stays on this computer.",
+  "permissions": ["storage", "unlimitedStorage"],
+  "action": { "default_title": "Open Stagecraft Clock" },
+  "background": { "service_worker": "background.js" }
+}
